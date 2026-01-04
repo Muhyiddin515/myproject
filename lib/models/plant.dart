@@ -1,40 +1,35 @@
 class Plant {
+  final int id;
   final String name;
-  final String water;
-  final String light;
-  final String temp;
-  final String imagePath;
+  final String info;
+  final String image;
 
   Plant({
+    required this.id,
     required this.name,
-    required this.water,
-    required this.light,
-    required this.temp,
-    required this.imagePath,
+    required this.info,
+    required this.image,
   });
-}
 
-// لائحة النباتات — قاعدة البيانات الصغيرة
-final List<Plant> plantList = [
-  Plant(
-    name: 'Cactus',
-    water: 'Once per week',
-    light: 'Bright, indirect light',
-    temp: '18–25°C (Moderate)',
-    imagePath: 'assets/cactus.jpg',
-  ),
-  Plant(
-    name: 'Fern',
-    water: 'Every 2–3 days',
-    light: 'Medium / indirect light',
-    temp: '16–22°C (Cool)',
-    imagePath: 'assets/fern.jpg',
-  ),
-  Plant(
-    name: 'Sunflower',
-    water: 'Daily (keep soil slightly moist)',
-    light: 'Full sun / strong light',
-    temp: '20–30°C (Warm)',
-    imagePath: 'assets/sunflower.jpg',
-  ),
-];
+  factory Plant.fromJson(Map<String, dynamic> json) {
+    return Plant(
+      id: json['id'],
+      name: json['name'],
+      info: json['info'] ?? '',
+      image: _mapImage(json['name']),
+    );
+  }
+
+  static String _mapImage(String name) {
+    switch (name.toLowerCase()) {
+      case 'cactus':
+        return 'assets/cactus.jpg';
+      case 'fern':
+        return 'assets/fern.jpg';
+      case 'sunflower':
+        return 'assets/sunflower.jpg';
+      default:
+        return 'assets/placeholder.jpg';
+    }
+  }
+}

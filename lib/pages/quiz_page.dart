@@ -1,180 +1,197 @@
+import 'dart:math';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import '../models/plant.dart';
+import '../models/user.dart';
 
 class QuizPage extends StatefulWidget {
-  const QuizPage({super.key});
+  final Plant plant;
+  final User user;
+
+  const QuizPage({
+    super.key,
+    required this.plant,
+    required this.user,
+  });
 
   @override
   State<QuizPage> createState() => _QuizPageState();
 }
 
 class _QuizPageState extends State<QuizPage> {
-  // List of questions (like in Week 8)
-  final List<Map<String, dynamic>> _questions = [
+  final List<Map<String, dynamic>> _allQuestions = [
     {
       'question': 'How often should you water a cactus?',
-      'options': [
-        'Every day',
-        'Once per week',
-        'Every 2–3 days',
-        'Never',
-      ],
+      'options': ['Every day', 'Once per week', 'Every 2–3 days', 'Never'],
       'answerIndex': 1,
     },
     {
       'question': 'Which plant needs full sunlight?',
-      'options': [
-        'Fern',
-        'Cactus',
-        'Sunflower',
-        'Moss',
-      ],
+      'options': ['Fern', 'Cactus', 'Sunflower', 'Moss'],
       'answerIndex': 2,
     },
     {
-      'question': 'What is a good temperature for indoor plants?',
-      'options': [
-        '0–5°C',
-        '18–25°C',
-        '35–45°C',
-        'Any temperature',
-      ],
+      'question': 'Good temperature for indoor plants?',
+      'options': ['0–5°C', '18–25°C', '35–45°C', 'Any'],
+      'answerIndex': 1,
+    },
+    {
+      'question': 'Which plant prefers shade?',
+      'options': ['Cactus', 'Sunflower', 'Fern', 'Palm'],
+      'answerIndex': 2,
+    },
+    {
+      'question': 'Overwatering mainly affects?',
+      'options': ['Leaves', 'Roots', 'Flowers', 'Stem'],
       'answerIndex': 1,
     },
   ];
 
-  // selected index for each question (-1 means no answer chosen yet)
-  late List<int> _selectedIndices;
-
-  bool _checked = false; // did we press "Check answers"?
+  late List<Map<String, dynamic>> _questions; // 3 random
+  int _current = 0;
+  int _selected = -1;
   int _score = 0;
-  String _resultText = "";
+  bool _checked = false;
+  bool _finished = false;
+  String _result = '';
 
   @override
   void initState() {
     super.initState();
-    _selectedIndices = List<int>.filled(_questions.length, -1);
+    _allQuestions.shuffle(Random());
+    _questions = _allQuestions.take(3).toList();
   }
 
-  void _checkAnswers() {
-    int score = 0;
+  Future<void> _saveResult() async {
+    await http.post(
+      Uri.parse("http://plantcare.atwebpages.com/api/save_quiz.php"),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        "id_u": widget.user.id,
+        "score": _score,
+      }),
+    );
+  }
 
-    for (int i = 0; i < _questions.length; i++) {
-      int correctIndex = _questions[i]['answerIndex'] as int;
-      if (_selectedIndices[i] == correctIndex) {
-        score++;
-      }
+  void _nextQuestion() async {
+    if (_selected == -1) return;
+
+    if (_selected ==
+        _questions[_current]['answerIndex']) {
+      _score++;
     }
 
-    String result;
-    if (score <= 1) {
-      result = 'Poor';
-    } else if (score == 2) {
-      result = 'Great';
+    if (_current < _questions.length - 1) {
+      setState(() {
+        _current++;
+        _selected = -1;
+        _checked = false;
+      });
     } else {
-      result = 'Excellent';
-    }
+      if (_score == 0) {
+        _result = 'Poor';
+      } else if (_score == 1) {
+        _result = 'Fair';
+      } else if (_score == 2) {
+        _result = 'Good';
+      } else {
+        _result = 'Excellent';
+      }
 
-    setState(() {
-      _score = score;
-      _resultText = result;
-      _checked = true;
-    });
+      await _saveResult();
+
+      setState(() {
+        _finished = true;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_finished) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Quiz Result')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Score: $_score / 3',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _result,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Back'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final q = _questions[_current];
+    final options = q['options'] as List<String>;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Plant Quiz'),
+        title: Text(
+            'Quiz — ${widget.plant.name} (${_current + 1}/3)'),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // List of all questions (scrollable)
-            Expanded(
-              child: ListView.builder(
-                itemCount: _questions.length,
-                itemBuilder: (context, questionIndex) {
-                  final question = _questions[questionIndex];
-                  final List<String> options =
-                  question['options'] as List<String>;
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Question ${questionIndex + 1}:',
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        question['question'] as String,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-
-                      // options for this question
-                      Column(
-                        children: List.generate(options.length, (optionIndex) {
-                          Color textColor = Colors.black;
-
-                          if (_checked &&
-                              _selectedIndices[questionIndex] == optionIndex) {
-                            int correctIndex =
-                            question['answerIndex'] as int;
-                            if (optionIndex == correctIndex) {
-                              textColor = Colors.green;
-                            } else {
-                              textColor = Colors.red;
-                            }
-                          }
-
-                          return RadioListTile<int>(
-                            value: optionIndex,
-                            groupValue: _selectedIndices[questionIndex],
-                            title: Text(
-                              options[optionIndex],
-                              style: TextStyle(color: textColor),
-                            ),
-                            onChanged: (value) {
-                              setState(() {
-                                _selectedIndices[questionIndex] = value!;
-                                // when changing answer after checking,
-                                // we remove old result
-                                _checked = false;
-                              });
-                            },
-                          );
-                        }),
-                      ),
-
-                      const SizedBox(height: 12),
-                    ],
-                  );
-                },
-              ),
+            Text(
+              q['question'],
+              style: Theme.of(context).textTheme.titleLarge,
             ),
+            const SizedBox(height: 16),
 
-            const SizedBox(height: 8),
+            ...List.generate(options.length, (i) {
+              Color color = Colors.black;
+              if (_checked && _selected == i) {
+                color = i == q['answerIndex']
+                    ? Colors.green
+                    : Colors.red;
+              }
 
-            // button: Check answers
+              return RadioListTile<int>(
+                value: i,
+                groupValue: _selected,
+                title:
+                Text(options[i], style: TextStyle(color: color)),
+                onChanged: _checked
+                    ? null
+                    : (v) {
+                  setState(() {
+                    _selected = v!;
+                    _checked = true;
+                  });
+                },
+              );
+            }),
+
+            const Spacer(),
+
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _checkAnswers,
-                child: const Text('Check answers'),
+                onPressed: _nextQuestion,
+                child: Text(
+                    _current == 2 ? 'Finish' : 'Next'),
               ),
             ),
-
-            const SizedBox(height: 8),
-
-            // result text (score + level) after checking
-            if (_checked)
-              Text(
-                'Score: $_score / ${_questions.length} — $_resultText',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
           ],
         ),
       ),

@@ -1,28 +1,50 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import '../models/user.dart';
 
 class UserStore {
   UserStore._();
   static final instance = UserStore._();
 
-  final List<User> _users = [];
+  final String _baseUrl = 'http://plantcare.atwebpages.com/api';
 
-  bool emailExists(String email) {
-    return _users.any((u) => u.email.toLowerCase() == email.toLowerCase());
-  }
+  /// LOGIN
+  Future<User?> login(String email, String password) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/login.php'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email,
+        'password': password,
+      }),
+    );
 
-  void add(User user) {
-    _users.add(user);
-  }
+    print('LOGIN RESPONSE: ${response.body}');
 
-  User? authenticate(String email, String password) {
-    try {
-      return _users.firstWhere(
-            (u) =>
-        u.email.toLowerCase() == email.toLowerCase() &&
-            u.password == password,
-      );
-    } catch (_) {
-      return null;
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+
+      if (data['success'] == true) {
+        return User.fromJson(data['user']);
+      }
     }
+    return null;
+  }
+
+  /// REGISTER
+  Future<bool> register(User user) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/register.php'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode(user.toJson()),
+    );
+
+    print('REGISTER RESPONSE: ${response.body}');
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return data['success'] == true;
+    }
+    return false;
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/user.dart';
+import '../services/user_store.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -9,130 +10,81 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final _formKey = GlobalKey<FormState>();
 
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
 
-  bool _isLebanese = false; // Checkbox
+  bool _isAdult = false;
 
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
-    _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  void _register() {
+  Future<void> _register() async {
     if (_formKey.currentState!.validate()) {
-      String email = _emailController.text.trim();
-
-      if (emailExists(email)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Email already exists')),
-        );
-        return;
-      }
-
-      User user = User(
+      final user = User(
+        id: 0,
         name: _nameController.text.trim(),
-        email: email,
-        phone: _phoneController.text.trim(),
+        email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
-        isLebanese: _isLebanese,
+        isAdult: _isAdult,
       );
 
-      addUser(user);
+      final success = await UserStore.instance.register(user);
 
-      Navigator.pop(context);
+      if (!mounted) return;
+
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Account created successfully')),
+        );
+        Navigator.pop(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Registration failed')),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.green.shade50,
-      appBar: AppBar(
-        title: const Text('Create Account'),
-      ),
-      body: SingleChildScrollView(
+      appBar: AppBar(title: const Text('Create Account')),
+      body: Padding(
         padding: const EdgeInsets.all(16),
         child: Form(
-          key: _formKey, // ربط الفورم
+          key: _formKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Full Name',
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Name is required';
-                  }
-                  return null;
-                },
+                decoration: const InputDecoration(labelText: 'Name'),
+                validator: (v) => v == null || v.isEmpty ? 'Required' : null,
               ),
-              const SizedBox(height: 16),
-
               TextFormField(
                 controller: _emailController,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Email is required';
-                  }
-                  return null;
-                },
+                decoration: const InputDecoration(labelText: 'Email'),
+                validator: (v) => v == null || v.isEmpty ? 'Required' : null,
               ),
-              const SizedBox(height: 16),
-
-              TextFormField(
-                controller: _phoneController,
-                decoration: const InputDecoration(
-                  labelText: 'Phone',
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // كلمة السر
               TextFormField(
                 controller: _passwordController,
+                decoration: const InputDecoration(labelText: 'Password'),
                 obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Password',
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Password is required';
-                  }
-                  if (value.length < 4) {
-                    return 'Password must be at least 4 characters';
-                  }
-                  return null;
-                },
+                validator: (v) =>
+                v == null || v.length < 4 ? 'Min 4 chars' : null,
               ),
-              const SizedBox(height: 16),
-
               CheckboxListTile(
-                value: _isLebanese,
-                onChanged: (v) {
-                  setState(() {
-                    _isLebanese = v ?? false;
-                  });
-                },
-                title: const Text('I am Lebanese'),
-                controlAffinity: ListTileControlAffinity.leading,
+                value: _isAdult,
+                onChanged: (v) => setState(() => _isAdult = v ?? false),
+                title: const Text('I am 18+'),
               ),
-              const SizedBox(height: 16),
-
               ElevatedButton(
                 onPressed: _register,
                 child: const Text('Create Account'),
